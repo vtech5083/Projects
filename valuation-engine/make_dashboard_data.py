@@ -60,7 +60,7 @@ def company_row(ticker, r, names, a, v, s, h, d, p, price):
         "health": h["gate"], "fails": h["fails"], "watches": h["watches"], "passes": h["passes"],
         # The verdict (quality.py) is the engine's answer; the older DCF label is kept for reference.
         "label": r["verdict"], "verdict_why": r["verdict_why"],
-        "label_basis": (r.get("rule") or "rule") + ": good business + realistic price; paper period, not for action yet",
+        "label_basis": (r.get("rule") or "rule") + ", engine " + (r.get("model") or "v1") + ": good business + realistic price; paper period, not for action yet",
         "passes_rule": "yes" if r.get("passes_rule") else "no",
         "quarantine": h.get("quarantine") or "",
         "dcf_label": r["label"],

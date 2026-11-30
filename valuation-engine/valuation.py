@@ -50,6 +50,8 @@ NAN = float("nan")
 # Starting values from the assumption rules spec (draft 2). Change them there first.
 GROWTH_CAPS = [(1e9, 0.25), (1e10, 0.20), (1e11, 0.15), (float("inf"), 0.10)]   # revenue below -> cap
 S2C_FLOOR, S2C_CAP, S2C_CAP_MAX = 0.5, 4.0, 10.0
+D4_PREMIUM, D4_YEARS = 0.02, 8          # rule D4 (v2): +2 points after year ten, if beaten 8 of 10 years
+MODEL_VERSION = "v2 (2026-11-30)"
 ACQUISITION_SHARE = 0.20      # above this share of reinvestment, the 3-year figure is not used   # limits on revenue gained per dollar reinvested
 CYCLICAL_SWING = 0.08        # margin swing (one standard deviation) that marks a cyclical business
 PEAK_MARGIN_GAP = 0.10       # today's margin this far above the five-year average is "at a peak"
@@ -237,10 +239,23 @@ def assumptions(ticker, folder, mk, coc, overrides):
     cagr = NAN
     if len(years) >= 4:
         cagr = (rev_fy / num(annual[years[-4]], "revenue")) ** (1 / 3) - 1
-    candidates = [v for v in (ttm_growth, cagr) if not pd.isna(v)]
-    # Rule G2: the lower of the two. Rule G3: capped by how large the company
-    # already is, because very large companies rarely sustain high growth.
-    growth_uncapped = max(min(candidates), -0.05) if candidates else 0.05
+    # Rule G2 (v2): the median of the last five yearly revenue growth rates. A
+    # median is not thrown by one boom or bust year (COVID testing, an oil-price
+    # swing), and five years is short enough that a merger long ago does not
+    # flatter it. Rule G3: capped by how large the company already is, because
+    # very large companies rarely sustain high growth. Never below -5%.
+    revs = [num(annual[y], "revenue") for y in years[-6:]]
+    yearly = [b / a_ - 1 for a_, b in zip(revs, revs[1:]) if not pd.isna(a_) and not pd.isna(b) and a_ > 0]
+    growth_median5 = float(pd.Series(yearly).median()) if yearly else NAN
+    # ...but never above the company's recent pace (the higher of the last twelve
+    # months and the 3-year rate), so rebound years after a collapse (airlines
+    # after COVID: +69% in 2022) cannot set the growth of a company now growing 4%.
+    recent_pace = [v for v in (ttm_growth, cagr) if not pd.isna(v)]
+    if not pd.isna(growth_median5):
+        g0 = min(growth_median5, max(recent_pace)) if recent_pace else growth_median5
+    else:
+        g0 = min(recent_pace) if recent_pace else 0.05
+    growth_uncapped = max(g0, -0.05)
     growth_cap = next(cap for limit, cap in GROWTH_CAPS if revenue < limit)
     growth_default = min(growth_uncapped, growth_cap)
 
@@ -262,7 +277,12 @@ def assumptions(ticker, folder, mk, coc, overrides):
     low10, high10 = (min(last10), max(last10)) if last10 else (margin, margin)
     sd10 = float(pd.Series(last10).std()) if len(last10) >= 3 else 0.0
     cyclical = sd10 > CYCLICAL_SWING
-    target_default = avg10 if cyclical else avg5
+    # Rule M2 (v2): the median year, not the average, so one write-off, COVID or
+    # restructuring year cannot drag the target down. Last ten years for a
+    # cyclical business, last five otherwise.
+    med = lambda xs: float(pd.Series(xs).median()) if xs else margin
+    med5, med10 = med(last5), med(last10)
+    target_default = med10 if cyclical else med5
     peak_margin = margin > avg5 + PEAK_MARGIN_GAP
     gross = num(ttm, "gross_profit") / revenue
     ceiling = NAN if pd.isna(gross) else gross - MARGIN_CEILING_GAP
@@ -302,6 +322,15 @@ def assumptions(ticker, folder, mk, coc, overrides):
     # and never above 10.
     turnover = revenue / invested_capital if invested_capital > 0 else NAN
     s2c_cap = S2C_CAP if pd.isna(turnover) else min(max(S2C_CAP, turnover), S2C_CAP_MAX)
+    # v2: for future growth, the money paid for past acquisitions (goodwill and
+    # acquired intangibles) is not capital the business needs to grow on its
+    # own. Measured without it, but capped at 4 so that a serial acquirer, whose
+    # past growth was partly bought, does not suddenly look cheap to grow.
+    bought_assets = num(ttm, "goodwill", 0) + num(ttm, "acquired_intangibles", 0)
+    capital_ex = invested_capital - bought_assets
+    turnover_ex = revenue / capital_ex if bought_assets > 0 and capital_ex > 0 else NAN
+    if not pd.isna(turnover_ex) and (pd.isna(turnover) or turnover <= S2C_CAP):
+        turnover = min(turnover_ex, S2C_CAP)          # never above 4 on this path
     # Large acquisitions distort the three-year figure: the money paid counts
     # as reinvestment, but the revenue bought often arrives late or is small.
     # Then the company's own revenue per dollar of capital today is used.
@@ -328,6 +357,28 @@ def assumptions(ticker, folder, mk, coc, overrides):
     we, wd = num(coc[ticker], "weight_equity", 1.0), num(coc[ticker], "weight_debt", 0.0)
     kd = num(coc[ticker], "cost_of_debt_aftertax", 0.0)
     mature_wacc = min(wacc_now, we * (mk["risk_free_rate"] + mk["equity_risk_premium"]) + wd * kd)
+
+    # ---- rule D4 (v2): a lasting advantage earns a little after year ten ---------
+    # +2 points above the cost of capital on new investment after year ten, only
+    # for a company that beat its cost of capital in at least 8 of the last 10
+    # fiscal years with a median return at least 2 points above it. A cyclical
+    # company coming off a few hot years cannot qualify.
+    roics = []
+    for y in years[-10:]:
+        col = annual[y]
+        op_y = num(col, "operating_income")
+        ic_y = (num(col, "total_equity") + num(col, "total_debt", 0) + num(col, "op_lease_liability", 0)
+                - num(col, "cash", 0) - num(col, "short_term_investments", 0))
+        if pd.isna(op_y) or pd.isna(ic_y):
+            continue
+        roics.append(float("inf") if ic_y <= 0 and op_y > 0 else (op_y * (1 - mk["marginal_tax_rate"]) / ic_y if ic_y > 0 else -1.0))
+    beat = sum(r > wacc_now for r in roics)
+    lasting = len(years) >= 10 and len(roics) >= 10 and beat >= D4_YEARS and \
+        float(pd.Series(roics).median()) >= wacc_now + D4_PREMIUM
+    premium_default = D4_PREMIUM if lasting else 0.0
+    if lasting:
+        notes.append(f"Return on capital beat the cost of capital in {beat} of the last 10 years, so new investment "
+                     f"after year ten is assumed to earn {D4_PREMIUM * 100:.0f} points above it (rule D4).")
     nopat_now = revenue * ((margin - rd_uplift) * (1 - tax) + rd_uplift)
 
     rf, erp = mk["risk_free_rate"], mk["equity_risk_premium"]
@@ -356,7 +407,7 @@ def assumptions(ticker, folder, mk, coc, overrides):
     if peak_margin:
         flags.append(f"Margin is at or near a peak: {margin * 100:.1f}% now against a five-year average of {avg5 * 100:.1f}%.")
     if cyclical:
-        flags.append(f"Margins have swung widely (about {sd10 * 100:.0f} points), so the ten-year average is used.")
+        flags.append(f"Margins have swung widely (about {sd10 * 100:.0f} points), so the ten-year median is used.")
     if ceiling_applied:
         flags.append(f"Margin held to {ceiling * 100:.1f}%, five points under the gross margin.")
     if target > margin + 0.02:
@@ -384,7 +435,9 @@ def assumptions(ticker, folder, mk, coc, overrides):
         "sales_to_capital": s2c,
         "tax_rate": tax, "wacc": float(coc.loc["wacc", ticker]),
         "wacc_mature": mature_wacc,
-        "terminal_roic_premium": float(o.get("terminal_roic_premium", 0.0)),
+        "terminal_roic_premium": float(o.get("terminal_roic_premium", premium_default)),
+        "lasting_advantage": lasting, "growth_median5": growth_median5,
+        "margin_5yr_median": med5, "margin_10yr_median": med10,
         "cash": cash, "debt": debt, "shares": num(ttm, "diluted_shares"),
         "research_asset": research_asset, "invested_capital": invested_capital,
         "roic": roic_now,

@@ -131,6 +131,11 @@ LINE_ITEMS = {
         "PropertyPlantAndEquipmentNet",
         "PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization",
     ]),
+    "goodwill": ("balance", "stock", "USD", ["Goodwill"]),
+    "acquired_intangibles": ("balance", "stock", "USD", [
+        "IntangibleAssetsNetExcludingGoodwill",
+        "FiniteLivedIntangibleAssetsNet",
+    ]),
     "current_assets": ("balance", "stock", "USD", ["AssetsCurrent"]),
     "total_assets": ("balance", "stock", "USD", ["Assets"]),
     "accounts_payable": ("balance", "stock", "USD", ["AccountsPayableCurrent"]),

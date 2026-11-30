@@ -448,6 +448,14 @@ def _():
     assert quality.verdict(biz, {"verdict": "plausible"}, 1.5, None, ["debt load"])[0] == "Failed health check"
 
 
+@test("v2: utilities and captive finance arms do not fit the model; pipelines and others do")
+def _():
+    import model_fit as mf
+    assert mf.does_not_fit("GM") and mf.does_not_fit("CAT")
+    assert mf.UTILITY_SIC >= {4911, 4931} and 4922 not in mf.UTILITY_SIC and 4953 not in mf.UTILITY_SIC
+    assert mf.does_not_fit("AAPL") is None
+
+
 def main():
     width = max(len(n) for n, _, _ in RESULTS)
     for name, ok, why in RESULTS:

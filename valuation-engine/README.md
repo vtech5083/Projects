@@ -9,7 +9,9 @@ question:
 > value trap), at a price that needs only growth companies of its size have
 > realistically achieved?
 
-The rule is frozen as **rule v1** (20 November 2026): see [`rule-v1.md`](rule-v1.md).
+The rule is frozen as **rule v1** (20 November 2026): see [`rule-v1.md`](rule-v1.md). Values come from
+**engine v2** (30 November 2026), which fixed how margins, growth, reinvestment and the long run are set,
+and marks utilities and companies with captive finance arms as not fitting the model: see [`rule-v2.md`](rule-v2.md).
 The engine is in a paper period: verdicts are logged and not acted on. Nothing here
 is investment advice.
 

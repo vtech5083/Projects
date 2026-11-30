@@ -1,0 +1,14 @@
+== each version on the companies it values ==
+        companies  1-yr rank corr (t)   3-yr rank corr (t)   top-minus-bottom fifth 1y / 3y
+  v1      801     -0.059 (-1.12)       -0.038 (-1.53)        -4.2% / -5.5%
+  v2      773     -0.036 (-0.78)       -0.070 (-2.35)        -1.1% / -8.8%
+
+== same company-dates in both (either version's 'model does not fit' left out of both) ==
+        companies  1-yr rank corr (t)   3-yr rank corr (t)   top-minus-bottom fifth 1y / 3y
+  v1      747     -0.058 (-1.13)       -0.029 (-1.03)        -4.2% / -4.1%
+  v2      747     -0.036 (-0.73)       -0.062 (-2.07)        -0.7% / -6.4%
+
+rule picks, v1: +13.3%/yr, $1 -> 4.14, worst year -7.2%, beat all companies 8/12 (all +12.6%, SPY +14.4%); picks per year 24
+rule picks, v2: +12.9%/yr, $1 -> 4.00, worst year -7.2%, beat all companies 8/12 (all +12.6%, SPY +14.4%); picks per year 25
+
+decision rule (written in advance): v2 replaces v1 unless both rank correlations are lower by more than 0.03 -> ADOPT v2

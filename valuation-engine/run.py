@@ -43,6 +43,7 @@ import pandas as pd
 import analyze_working_capital as wc
 import cost_of_capital as cc
 import quality as qa
+import model_fit as mf
 import health_check as hc
 import monte_carlo as mc
 import valuation as va
@@ -50,7 +51,7 @@ import valuation as va
 FOLDER = Path(".")
 RUNS = FOLDER / "runs"
 ENGINE_FILES = ["edgar_statements.py", "edgar_quarterly.py", "analyze_working_capital.py",
-                "cost_of_capital.py", "valuation.py", "health_check.py", "monte_carlo.py", "quality.py", "run.py"]
+                "cost_of_capital.py", "valuation.py", "health_check.py", "monte_carlo.py", "quality.py", "model_fit.py", "run.py"]
 SIM_RUNS = int(os.environ.get("VALUATION_SIM_RUNS", "10000"))   # backtests may use fewer
 
 
@@ -173,6 +174,9 @@ def run_company(ticker, mk, overrides, version, now):
     shares_now = quarterly.loc["diluted_shares", "TTM"] if "diluted_shares" in quarterly.index else None
     checks.append(hc.market_value_check(price, shares_now, mk.get("market_value", {}).get(ticker)))
     value_row, quarantine = hc.value_check(price, base_value)
+    unfit = mf.does_not_fit(ticker)
+    if unfit:                       # engine v2: utilities and captive finance arms
+        quarantine = ("Model does not fit", unfit)
     checks.append(value_row)
     if quarantine is None and checks[-2][1] == "FAIL":
         quarantine = ("Check the data", checks[-2][2])
@@ -261,6 +265,7 @@ def run_company(ticker, mk, overrides, version, now):
         "verdict_why": verdict_why,
         "passes_rule": qa.passes_rule(verdict),
         "rule": qa.RULE_VERSION,
+        "model": va.MODEL_VERSION,
         "business": business,
         "growth_test": growth_test,
         "health": {

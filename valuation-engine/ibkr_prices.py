@@ -68,7 +68,7 @@ def connect(log):
         return _ib
     settings = json.loads(SETTINGS.read_text()) if SETTINGS.exists() else {}
     host = settings.get("host", "127.0.0.1")
-    ports = [settings["port"]] if "port" in settings else PORTS
+    ports = ([settings["port"]] if "port" in settings else []) + [p for p in PORTS if p != settings.get("port")]
     errors = []
     for port in ports:
         ib = IB()
