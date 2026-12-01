@@ -456,6 +456,22 @@ def _():
     assert mf.does_not_fit("AAPL") is None
 
 
+@test("v3: a structural change needs the gap to last this year and the two before, on one side")
+def _():
+    import industry_anchor as ia
+    assert ia.structural_change(0.18, [0.02, 0.14, 0.19], 0.02)          # GE: three years well above its history
+    assert not ia.structural_change(-0.05, [0.08, 0.37], 0.33)           # Gilead: one bad year
+    assert not ia.structural_change(0.76, [0.28, 0.76], 0.29)            # Micron: one boom year
+
+
+@test("v3: industries with fewer than 10 firms are not used as anchors")
+def _():
+    import industry_anchor as ia
+    assert ia.industry("COP")["name"] == "Oil/Gas (Production and Exploration)"   # named override
+    assert ia.industry("MPC") is None                                     # refiner -> 4-firm integrated oil
+    assert ia.industry("NVDA")["name"] == "Semiconductor"
+
+
 def main():
     width = max(len(n) for n, _, _ in RESULTS)
     for name, ok, why in RESULTS:

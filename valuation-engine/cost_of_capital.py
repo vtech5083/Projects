@@ -131,6 +131,16 @@ def analyse(ticker, folder, mk):
     beta = (raw_beta + 2) / 3 if beta_err > 0.25 else 0.67 * raw_beta + 0.33
     if mk.get("beta_fixed") is not None:
         beta = raw_beta
+    import industry_anchor as ia
+    ind = ia.industry(ticker) if ia.ENABLED and beta_err > 0.25 and mk.get("beta_fixed") is None else None
+    if ind is not None:
+        # v3: an imprecise beta is replaced by the industry's, relevered at this
+        # company's own debt mix (debt and leases against market value of equity)
+        de = (debt + leases) / (price * get(latest, "diluted_shares"))
+        beta = ind["unlevered_beta"] * (1 + (1 - tax) * de)
+        notes.append(f"Beta is imprecise, so the {ind['name']} industry's unlevered beta "
+                     f"({ind['unlevered_beta']:.2f}, Damodaran {ind['as_of']}) is used, relevered at this company's "
+                     f"debt mix: {beta:.2f} (v3 anchor).")
     cost_of_equity = rf + beta * erp
 
     # ---- weights and WACC --------------------------------------------------

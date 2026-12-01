@@ -52,6 +52,9 @@ GROWTH_CAPS = [(1e9, 0.25), (1e10, 0.20), (1e11, 0.15), (float("inf"), 0.10)]   
 S2C_FLOOR, S2C_CAP, S2C_CAP_MAX = 0.5, 4.0, 10.0
 D4_PREMIUM, D4_YEARS = 0.02, 8          # rule D4 (v2): +2 points after year ten, if beaten 8 of 10 years
 MODEL_VERSION = "v2 (2026-11-30)"
+import industry_anchor as ia
+if ia.ENABLED:
+    MODEL_VERSION = "v3 shadow (2026-12-01)"
 ACQUISITION_SHARE = 0.20      # above this share of reinvestment, the 3-year figure is not used   # limits on revenue gained per dollar reinvested
 CYCLICAL_SWING = 0.08        # margin swing (one standard deviation) that marks a cyclical business
 PEAK_MARGIN_GAP = 0.10       # today's margin this far above the five-year average is "at a peak"
@@ -284,6 +287,24 @@ def assumptions(ticker, folder, mk, coc, overrides):
     med5, med10 = med(last5), med(last10)
     target_default = med10 if cyclical else med5
     peak_margin = margin > avg5 + PEAK_MARGIN_GAP
+    # ---- engine v3 (shadow): industry anchor for the margin ---------------------
+    anchor = None
+    if ia.ENABLED:
+        ind = ia.industry(ticker)
+        if ind is not None:
+            if ia.structural_change(margin, history, target_default):
+                target_default = (margin + ind["margin"]) / 2
+                anchor = (f"structural change: margin has stayed more than 10 points from its own history; target is "
+                          f"halfway between today's {margin * 100:.1f}% and the {ind['name']} industry's "
+                          f"{ind['margin'] * 100:.1f}% (Damodaran, {ind['as_of']})")
+            elif len(history) < 5 or margin > avg5 + PEAK_MARGIN_GAP:
+                own = target_default
+                target_default = (own + ind["margin"]) / 2
+                anchor = (f"{'short history' if len(history) < 5 else 'margin at a peak'}: target is halfway between "
+                          f"its own {own * 100:.1f}% and the {ind['name']} industry's {ind['margin'] * 100:.1f}% "
+                          f"(Damodaran, {ind['as_of']})")
+            if anchor:
+                notes.append("Industry anchor (v3) -- " + anchor + ".")
     gross = num(ttm, "gross_profit") / revenue
     ceiling = NAN if pd.isna(gross) else gross - MARGIN_CEILING_GAP
     ceiling_applied = not pd.isna(ceiling) and target_default > ceiling
@@ -346,6 +367,11 @@ def assumptions(ticker, folder, mk, coc, overrides):
         s2c_default = min(max(turnover, S2C_FLOOR), s2c_cap)
         notes.append("Reinvestment history was not usable; revenue per dollar reinvested is taken from "
                      f"the capital the company uses today ({s2c_default:.1f}).")
+    elif ia.ENABLED and ia.industry(ticker) is not None:
+        ind = ia.industry(ticker)
+        s2c_default = min(max(ind["sales_to_capital"], S2C_FLOOR), S2C_CAP_MAX)
+        notes.append(f"Reinvestment history was incomplete; revenue per dollar reinvested is the {ind['name']} "
+                     f"industry's {s2c_default:.2f} (Damodaran, {ind['as_of']}; v3 anchor).")
     else:
         s2c_default = 1.5
         notes.append("Reinvestment history was incomplete; revenue per dollar reinvested set to a generic 1.5.")
@@ -436,6 +462,7 @@ def assumptions(ticker, folder, mk, coc, overrides):
         "tax_rate": tax, "wacc": float(coc.loc["wacc", ticker]),
         "wacc_mature": mature_wacc,
         "terminal_roic_premium": float(o.get("terminal_roic_premium", premium_default)),
+        "industry_anchor": anchor,
         "lasting_advantage": lasting, "growth_median5": growth_median5,
         "margin_5yr_median": med5, "margin_10yr_median": med10,
         "cash": cash, "debt": debt, "shares": num(ttm, "diluted_shares"),

@@ -11,7 +11,8 @@ question:
 
 The rule is frozen as **rule v1** (20 November 2026): see [`rule-v1.md`](rule-v1.md). Values come from
 **engine v2** (30 November 2026), which fixed how margins, growth, reinvestment and the long run are set,
-and marks utilities and companies with captive finance arms as not fitting the model: see [`rule-v2.md`](rule-v2.md).
+and marks utilities and companies with captive finance arms as not fitting the model: see [`rule-v2.md`](rule-v2.md). **Engine v3** (industry anchors from Damodaran's
+January 2026 data) runs beside it as a shadow record (`VALUATION_ENGINE=v3`): see [`rule-v3.md`](rule-v3.md).
 The engine is in a paper period: verdicts are logged and not acted on. Nothing here
 is investment advice.
 

@@ -49,9 +49,9 @@ import monte_carlo as mc
 import valuation as va
 
 FOLDER = Path(".")
-RUNS = FOLDER / "runs"
+RUNS = FOLDER / ("runs_v3" if os.environ.get("VALUATION_ENGINE", "v2").lower() == "v3" else "runs")
 ENGINE_FILES = ["edgar_statements.py", "edgar_quarterly.py", "analyze_working_capital.py",
-                "cost_of_capital.py", "valuation.py", "health_check.py", "monte_carlo.py", "quality.py", "model_fit.py", "run.py"]
+                "cost_of_capital.py", "valuation.py", "health_check.py", "monte_carlo.py", "quality.py", "model_fit.py", "industry_anchor.py", "run.py"]
 SIM_RUNS = int(os.environ.get("VALUATION_SIM_RUNS", "10000"))   # backtests may use fewer
 
 
