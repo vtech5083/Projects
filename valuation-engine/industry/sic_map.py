@@ -43,3 +43,14 @@ OVERRIDES = {   # SEC code describes a business the company no longer mainly run
     "COP": "Oil/Gas (Production and Exploration)",   # 2911 refining; refining spun off as Phillips 66 (2012)
     "IEP": "Diversified",             # 2911 refining; a holding company
 }
+
+# Engine v2.1 (1 Dec 2026): industries whose profits rise and fall with the
+# economy or with commodity prices. Set from economic logic, not fitted to data.
+CYCLICAL_INDUSTRIES = {
+    "Oil/Gas (Integrated)", "Oil/Gas (Production and Exploration)", "Oil/Gas Distribution", "Oilfield Svcs/Equip.",
+    "Coal & Related Energy", "Metals & Mining", "Precious Metals", "Steel", "Chemical (Basic)", "Chemical (Diversified)",
+    "Paper/Forest Products", "Air Transport", "Auto & Truck", "Auto Parts", "Rubber& Tires", "Homebuilding",
+    "Building Materials", "Construction Supplies", "Semiconductor", "Semiconductor Equip", "Computers/Peripherals",
+    "Shipbuilding & Marine", "Trucking", "Transportation", "Hotel/Gaming", "Recreation", "Machinery",
+    "Engineering/Construction", "Farming/Agriculture",
+}

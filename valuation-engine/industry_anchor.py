@@ -31,7 +31,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "industry"))
-from sic_map import SIC_TO_INDUSTRY, OVERRIDES  # noqa: E402
+from sic_map import SIC_TO_INDUSTRY, OVERRIDES, CYCLICAL_INDUSTRIES  # noqa: E402
 
 ENABLED = os.environ.get("VALUATION_ENGINE", "v2").lower() == "v3"
 DATA = ROOT / "industry" / "damodaran_us_2026-01.csv"
@@ -55,6 +55,17 @@ def industry(ticker):
         return None
     return {"name": name, "margin": row.adj_margin / 100, "sales_to_capital": float(row.sales_to_capital),
             "unlevered_beta": float(row.unlevered_beta_cash), "as_of": DATA_AS_OF}
+
+
+def industry_name(ticker):
+    import model_fit as mf
+    return OVERRIDES.get(ticker.upper()) or SIC_TO_INDUSTRY.get(mf.sic(ticker))
+
+
+def cyclical_industry(ticker):
+    """True or False; None when the company's industry is not known."""
+    name = industry_name(ticker)
+    return None if name is None else name in CYCLICAL_INDUSTRIES
 
 
 def structural_change(margin_now, fiscal_margins, median):

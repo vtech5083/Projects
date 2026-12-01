@@ -51,10 +51,10 @@ NAN = float("nan")
 GROWTH_CAPS = [(1e9, 0.25), (1e10, 0.20), (1e11, 0.15), (float("inf"), 0.10)]   # revenue below -> cap
 S2C_FLOOR, S2C_CAP, S2C_CAP_MAX = 0.5, 4.0, 10.0
 D4_PREMIUM, D4_YEARS = 0.02, 8          # rule D4 (v2): +2 points after year ten, if beaten 8 of 10 years
-MODEL_VERSION = "v2 (2026-11-30)"
+MODEL_VERSION = "v2.1 (2026-12-01)"
 import industry_anchor as ia
 if ia.ENABLED:
-    MODEL_VERSION = "v3 shadow (2026-12-01)"
+    MODEL_VERSION = "v3 shadow on v2.1 (2026-12-01)"
 ACQUISITION_SHARE = 0.20      # above this share of reinvestment, the 3-year figure is not used   # limits on revenue gained per dollar reinvested
 CYCLICAL_SWING = 0.08        # margin swing (one standard deviation) that marks a cyclical business
 PEAK_MARGIN_GAP = 0.10       # today's margin this far above the five-year average is "at a peak"
@@ -279,7 +279,13 @@ def assumptions(ticker, folder, mk, coc, overrides):
     avg10 = sum(last10) / len(last10) if last10 else margin
     low10, high10 = (min(last10), max(last10)) if last10 else (margin, margin)
     sd10 = float(pd.Series(last10).std()) if len(last10) >= 3 else 0.0
-    cyclical = sd10 > CYCLICAL_SWING
+    # v2.1: a wide swing makes a company cyclical only if it is in an industry whose
+    # profits rise and fall with the economy or commodity prices. A one-way change
+    # (GE's turnaround, Uber reaching profit) or one-off charges (drug makers,
+    # Mastercard) are not a cycle, and reaching back ten years for them drags in a
+    # business that no longer exists. Industry unknown: the swing alone decides.
+    in_cyclical_industry = ia.cyclical_industry(ticker)
+    cyclical = sd10 > CYCLICAL_SWING and in_cyclical_industry is not False
     # Rule M2 (v2): the median year, not the average, so one write-off, COVID or
     # restructuring year cannot drag the target down. Last ten years for a
     # cyclical business, last five otherwise.
@@ -433,7 +439,7 @@ def assumptions(ticker, folder, mk, coc, overrides):
     if peak_margin:
         flags.append(f"Margin is at or near a peak: {margin * 100:.1f}% now against a five-year average of {avg5 * 100:.1f}%.")
     if cyclical:
-        flags.append(f"Margins have swung widely (about {sd10 * 100:.0f} points), so the ten-year median is used.")
+        flags.append(f"Margins have swung widely (about {sd10 * 100:.0f} points) in a cyclical industry, so the ten-year median is used.")
     if ceiling_applied:
         flags.append(f"Margin held to {ceiling * 100:.1f}%, five points under the gross margin.")
     if target > margin + 0.02:

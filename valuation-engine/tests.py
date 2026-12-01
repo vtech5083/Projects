@@ -472,6 +472,14 @@ def _():
     assert ia.industry("NVDA")["name"] == "Semiconductor"
 
 
+@test("v2.1: a margin swing is a cycle only in a cyclical industry")
+def _():
+    import industry_anchor as ia
+    assert ia.cyclical_industry("XOM") and ia.cyclical_industry("NVDA")
+    assert ia.cyclical_industry("GE") is False and ia.cyclical_industry("UBER") is False
+    assert ia.cyclical_industry("ZZZZ") is None          # unknown industry: the swing alone decides
+
+
 def main():
     width = max(len(n) for n, _, _ in RESULTS)
     for name, ok, why in RESULTS:
